@@ -1,0 +1,112 @@
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // --- Helper Functions ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Check for admin role in the user's Firestore document.
+    // This function contains a `get()` call and MUST NOT be used in rules for `list` operations.
+    function isAdmin() {
+      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      // CREATE: A newly authenticated user can create their own document.
+      allow create: if isOwner(userId);
+
+      // GET: Owners can read their own doc. Admins can read any doc.
+      // Other signed-in users can read non-deleted profiles.
+      // The isOwner check MUST come first to handle reads on a non-existent document during signup.
+      // The .get() method safely handles cases where the 'isDeleted' field might not exist on a document.
+      allow get: if isOwner(userId) || isAdmin() || (isSignedIn() && resource.data.get('isDeleted', false) == false);
+
+      // LIST: Any signed-in user can list users.
+      // Client queries MUST enforce filtering `isDeleted == false` for non-admins.
+      allow list: if isSignedIn();
+
+      // UPDATE: Admins can update any doc.
+      // Owners can update their own non-deleted doc, but NOT their own core protected fields (role, ban status, etc.).
+      // This rule now correctly allows a user to update the `hasPendingUnbanRequest` field.
+      allow update: if isAdmin() ||
+                     (isOwner(userId) &&
+                      resource.data.get('isDeleted', false) == false &&
+                      !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'isBanned', 'isDeleted', 'banExpiresAt']));
+      
+      // DELETE: Disallow hard deletes. Soft deletes are handled via an 'update'.
+      allow delete: if false;
+
+      // -- User Subcollections --
+      match /quotes/{quoteId} {
+        // Note: The isAdmin() check here means `list` operations on this collection will fail for admins.
+        allow read, write: if isOwner(userId) || isAdmin();
+      }
+      
+      match /dailyGoals/{goalId} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+
+    match /userProgress/{userId} {
+      // Note: The isAdmin() check here means `list` operations on this collection will fail for admins.
+      // However, the app only performs `get` and `update` operations, for which this rule is safe.
+      allow read, write: if isOwner(userId) || isAdmin();
+    }
+    
+    match /syllabuses/{syllabusId} {
+      allow write: if isAdmin();
+      allow read: if isSignedIn();
+    }
+
+    match /unbanRequests/{requestId} {
+        // CREATE: A user can create their own unban request.
+        allow create: if isOwner(request.resource.data.userId);
+        
+        // LIST, GET, UPDATE, DELETE: Only admins can manage unban requests.
+        allow list, get, update, delete: if isAdmin();
+    }
+
+    match /groups/{groupId} {
+      function isGroupMember() {
+        return isSignedIn() && resource.data.memberIds.hasAny([request.auth.uid]);
+      }
+      function isGroupAdmin() {
+        return isSignedIn() && resource.data.adminId == request.auth.uid;
+      }
+      function isCreatingGroupAdmin() {
+         return isSignedIn() && request.resource.data.adminId == request.auth.uid;
+      }
+
+      allow get: if isGroupMember();
+      allow list: if isSignedIn(); // Secured by client query `array-contains`
+      allow create: if isCreatingGroupAdmin() && request.auth.uid in request.resource.data.memberIds;
+      allow update: if isGroupAdmin() || (isGroupMember() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'lastMessageAt']));
+      allow delete: if isGroupAdmin();
+
+      match /messages/{messageId} {
+          function isParentGroupMember() {
+            // Must use `get` to check parent document for single doc operations.
+            return isSignedIn() && get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds.hasAny([request.auth.uid]);
+          }
+          // GET/CREATE: You must be a member of the parent group. This can use get().
+          allow get, create: if isParentGroupMember();
+
+          // LIST: The rule can't use get() for list queries. We allow any signed-in user.
+          // Client queries MUST be constructed securely (e.g., only query for groups the user is in).
+          allow list: if isSignedIn();
+          
+          // No one can update or delete messages.
+          allow update, delete: if false;
+      }
+    }
+  }
+}

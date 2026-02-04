@@ -1,0 +1,332 @@
+'use client';
+
+import { useState, useMemo, useEffect } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@/components/ui/dialog';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { useToast } from '@/hooks/use-toast';
+import { useFirestore } from '@/firebase/provider';
+import { useUserProfile } from '@/contexts/user-profile-context';
+import { doc, setDoc } from 'firebase/firestore';
+import { Loader2, Plus, Trash2, BookOpen, History } from 'lucide-react';
+import { format } from 'date-fns';
+import type { Subject } from '@/lib/types';
+import { useSyllabus } from '@/contexts/syllabus-context';
+import { useProgress } from '@/hooks/use-progress';
+import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
+import { SubGoal } from './goal-dashboard';
+import { ScrollArea } from '../ui/scroll-area';
+import { cn } from '@/lib/utils';
+
+const goalFormSchema = z.object({
+  type: z.enum(['chapter', 'revision'], { required_error: 'Please select a goal type.' }),
+  subject: z.string().min(1, 'Please select a subject.'),
+  chapter: z.string().optional(),
+}).refine((data) => {
+    if (data.type === 'chapter') {
+        return !!data.chapter;
+    }
+    return true;
+}, {
+    message: 'Please select a chapter for this goal type.',
+    path: ['chapter'],
+});
+
+type NewGoal = Omit<SubGoal, 'completed' | 'questionsSolved'>;
+
+interface SetGoalDialogProps {
+  isOpen: boolean;
+  onOpenChange: (open: boolean) => void;
+  existingGoals?: SubGoal[];
+  date: Date | undefined;
+}
+
+export function SetGoalDialog({ isOpen, onOpenChange, existingGoals = [], date }: SetGoalDialogProps) {
+  const { toast } = useToast();
+  const firestore = useFirestore();
+  const { profile } = useUserProfile();
+  const { syllabuses } = useSyllabus();
+  const { progress } = useProgress();
+
+  const [goals, setGoals] = useState<NewGoal[]>([]);
+
+  const form = useForm<z.infer<typeof goalFormSchema>>({
+    resolver: zodResolver(goalFormSchema),
+    defaultValues: { type: 'chapter' }
+  });
+  
+  const stringifiedExistingGoals = useMemo(() => JSON.stringify(existingGoals), [existingGoals]);
+
+  useEffect(() => {
+    if (isOpen) {
+        const parsedGoals: SubGoal[] = JSON.parse(stringifiedExistingGoals);
+        const uncompletedGoals = parsedGoals.filter(g => !g.completed);
+        setGoals(uncompletedGoals);
+        form.reset({ type: 'chapter', subject: '', chapter: '' });
+    }
+  }, [isOpen, stringifiedExistingGoals, form]);
+
+
+  const { isSubmitting } = form.formState;
+  const goalType = form.watch('type');
+  const selectedSubject = form.watch('subject');
+
+  const subjectsForRevision = useMemo(() => {
+    if (!syllabuses || !profile?.exam) return [];
+    const examSyllabus = syllabuses[profile.exam];
+    return examSyllabus ? Object.keys(examSyllabus) : [];
+  }, [syllabuses, profile]);
+
+  const uncompletedChaptersBySubject = useMemo(() => {
+    if (!syllabuses || !profile?.exam || !progress) return {};
+
+    const examSyllabus = syllabuses[profile.exam];
+    if (!examSyllabus) return {};
+
+    const result: Record<string, string[]> = {};
+
+    for (const subjectKey of Object.keys(examSyllabus) as Subject[]) {
+      const subjectProgress = progress[subjectKey];
+      const chapters = examSyllabus[subjectKey]?.chapters || [];
+      
+      if (!subjectProgress) {
+        result[subjectKey] = chapters;
+        continue;
+      }
+
+      result[subjectKey] = chapters.filter(chapter => !subjectProgress[chapter]?.completed);
+    }
+    return result;
+  }, [syllabuses, progress, profile]);
+
+  function handleAddGoal(values: z.infer<typeof goalFormSchema>) {
+    const newGoal: NewGoal = {
+        type: values.type,
+        subject: values.subject as Subject,
+    };
+    if (values.type === 'chapter') {
+        newGoal.chapter = values.chapter;
+    }
+    setGoals(prev => [...prev, newGoal]);
+    form.reset({ type: 'chapter', subject: '', chapter: '' });
+  }
+
+  function handleRemoveGoal(indexToRemove: number) {
+    setGoals(prev => prev.filter((_, index) => index !== indexToRemove));
+  }
+
+  async function handleSetDailyGoals() {
+    if (!profile) {
+      toast({ variant: 'destructive', title: 'You must be logged in.' });
+      return;
+    }
+    if (!date) {
+      toast({ variant: 'destructive', title: 'No date selected.', description: 'Please select a date to set goals for.' });
+      return;
+    }
+    if (goals.length === 0) {
+        toast({ variant: 'destructive', title: 'No goals added.', description: 'Please add at least one goal to your list.' });
+        return;
+    }
+    
+    const dateString = format(date, 'yyyy-MM-dd');
+    const goalRef = doc(firestore, 'users', profile.uid, 'dailyGoals', dateString);
+
+    try {
+      const goalsToSave: SubGoal[] = goals.map(g => ({ ...g, completed: false, questionsSolved: 0 }));
+      await setDoc(goalRef, {
+        userId: profile.uid,
+        date: dateString,
+        goals: goalsToSave,
+        completed: false,
+      }, { merge: true }); // Use merge to not overwrite completed status of existing sub-goals
+
+      toast({ title: `Goals for ${dateString} have been set!`, description: 'Now go and crush them!' });
+      onOpenChange(false);
+
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Failed to set goals',
+        description: error.message || 'An unexpected error occurred.',
+      });
+    }
+  }
+
+  const subjectsForChapterGoal = Object.keys(uncompletedChaptersBySubject || {}).filter(
+    (subject) => uncompletedChaptersBySubject[subject]?.length > 0
+  );
+  
+  const subjects = goalType === 'chapter' ? subjectsForChapterGoal : subjectsForRevision;
+  const chaptersForSelectedSubject = selectedSubject ? uncompletedChaptersBySubject[selectedSubject] : [];
+
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Set Your Daily Goals for {date ? format(date, 'MMMM do') : ''}</DialogTitle>
+          <DialogDescription>
+            Add one or more goals you want to focus on.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="border-t border-b py-4 my-4">
+            <h4 className="font-medium mb-2 text-center">Your Goals List</h4>
+            {goals.length > 0 ? (
+                <ScrollArea className="h-32 pr-4">
+                    <div className="space-y-2">
+                        {goals.map((goal, index) => (
+                            <div key={index} className="flex items-center justify-between p-2 rounded-md bg-muted/50">
+                                <div className="flex items-center gap-2">
+                                    {goal.type === 'chapter' ? <BookOpen className="h-4 w-4" /> : <History className="h-4 w-4"/>}
+                                    <div>
+                                        <p className="font-medium text-sm leading-tight">{goal.chapter || 'Revise Subject'}</p>
+                                        <p className="text-xs text-muted-foreground">{goal.subject}</p>
+                                    </div>
+                                </div>
+                                <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10" onClick={() => handleRemoveGoal(index)}>
+                                    <Trash2 className="h-4 w-4" />
+                                </Button>
+                            </div>
+                        ))}
+                    </div>
+                </ScrollArea>
+            ) : (
+                <p className="text-sm text-muted-foreground text-center py-8">Add goals using the form below.</p>
+            )}
+        </div>
+        
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(handleAddGoal)} className="space-y-4">
+             <FormField
+              control={form.control}
+              name="type"
+              render={({ field }) => (
+                <FormItem className="space-y-3">
+                  <FormLabel>Goal Type</FormLabel>
+                  <FormControl>
+                    <RadioGroup
+                      onValueChange={(value) => {
+                          field.onChange(value);
+                          form.setValue('subject', '');
+                          form.setValue('chapter', '');
+                      }}
+                      value={field.value}
+                      className="flex space-x-4"
+                    >
+                      <FormItem className="flex items-center space-x-2 space-y-0">
+                        <FormControl>
+                          <RadioGroupItem value="chapter" />
+                        </FormControl>
+                        <FormLabel className="font-normal">Complete a Chapter</FormLabel>
+                      </FormItem>
+                      <FormItem className="flex items-center space-x-2 space-y-0">
+                        <FormControl>
+                          <RadioGroupItem value="revision" />
+                        </FormControl>
+                        <FormLabel className="font-normal">Revise a Subject</FormLabel>
+                      </FormItem>
+                    </RadioGroup>
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <div className={cn("grid gap-4", goalType === 'chapter' ? 'grid-cols-2' : 'grid-cols-1')}>
+                <FormField
+                control={form.control}
+                name="subject"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Subject</FormLabel>
+                    <Select 
+                        onValueChange={(value) => {
+                            field.onChange(value);
+                            form.setValue('chapter', '');
+                        }} 
+                        value={field.value} 
+                        >
+                        <FormControl>
+                        <SelectTrigger>
+                            <SelectValue placeholder="Select a subject" />
+                        </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                        {subjects.map(subject => (
+                            <SelectItem key={subject} value={subject}>
+                            {subject.split('-').map(s=>s.charAt(0).toUpperCase()+s.slice(1)).join(' ')}
+                            </SelectItem>
+                        ))}
+                        </SelectContent>
+                    </Select>
+                    <FormMessage />
+                    </FormItem>
+                )}
+                />
+                {goalType === 'chapter' && (
+                    <FormField
+                    control={form.control}
+                    name="chapter"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Chapter</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value} disabled={!selectedSubject}>
+                            <FormControl>
+                            <SelectTrigger>
+                                <SelectValue placeholder={!selectedSubject ? "First select a subject" : "Select a chapter"} />
+                            </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                            {chaptersForSelectedSubject.map(chapter => (
+                                <SelectItem key={chapter} value={chapter}>{chapter}</SelectItem>
+                            ))}
+                            </SelectContent>
+                        </Select>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                    />
+                )}
+            </div>
+
+            <Button type="submit" variant="secondary" className="w-full">
+              <Plus className="mr-2 h-4 w-4" />
+              Add Goal to List
+            </Button>
+          </form>
+        </Form>
+        <DialogFooter className="pt-4">
+            <Button onClick={handleSetDailyGoals} disabled={isSubmitting || goals.length === 0} className="w-full">
+                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Save Goals
+            </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
