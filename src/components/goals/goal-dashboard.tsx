@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useUserProfile, type UserProfile } from '@/contexts/user-profile-context';
 import { useFirestore } from '@/firebase/provider';
 import { doc, onSnapshot, runTransaction, setDoc } from 'firebase/firestore';
-import { format, isSameDay, parse } from 'date-fns';
+import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Check, Loader2, Plus, Edit, History, BookOpen, Download, Eye, Pencil } from 'lucide-react';
@@ -123,18 +123,23 @@ export function GoalDashboard() {
         let currentStreak = userData.currentStreak || 0;
         let longestStreak = userData.longestStreak || 0;
         let totalPoints = userData.totalPoints || 0;
-        const lastCompleted = userData.lastGoalCompletedDate;
+        const lastCompleted = userData.lastGoalCompletedDate; // This is a 'YYYY-MM-DD' string
 
-        const yesterday = new Date();
-        yesterday.setDate(yesterday.getDate() - 1);
+        const todayStr = format(new Date(), 'yyyy-MM-dd');
+        const yesterdayDate = new Date();
+        yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+        const yesterdayStr = format(yesterdayDate, 'yyyy-MM-dd');
         
         let newStreak;
 
-        if (lastCompleted && isSameDay(parse(lastCompleted, 'yyyy-MM-dd', new Date()), yesterday)) {
+        if (lastCompleted === yesterdayStr) {
+          // Continued streak
           newStreak = currentStreak + 1;
-        } else if (lastCompleted && isSameDay(parse(lastCompleted, 'yyyy-MM-dd', new Date()), new Date())) {
+        } else if (lastCompleted === todayStr) {
+          // Already completed today, no change
           newStreak = currentStreak;
         } else {
+          // New or broken streak
           newStreak = 1;
         }
 
@@ -160,7 +165,7 @@ export function GoalDashboard() {
             currentStreak: newStreak, 
             longestStreak,
             totalPoints,
-            lastGoalCompletedDate: format(new Date(), 'yyyy-MM-dd'),
+            lastGoalCompletedDate: todayStr,
         });
         
         toast({
