@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useUserProfile, type UserProfile } from '@/contexts/user-profile-context';
 import { useFirestore } from '@/firebase/provider';
-import { doc, onSnapshot, runTransaction, setDoc, updateDoc } from 'firebase/firestore';
+import { doc, onSnapshot, runTransaction, setDoc } from 'firebase/firestore';
 import { format, isSameDay, startOfDay, parse } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -110,9 +110,9 @@ export function GoalDashboard() {
     }
   }, [pdfContent, toast]);
 
-  const updateStreak = async () => {
+  const updateStreakAndPoints = async () => {
     if (!profile || !canCompleteGoals) return;
-    
+
     await runTransaction(firestore, async (transaction) => {
         const userRef = doc(firestore, 'users', profile.uid);
         const userDoc = await transaction.get(userRef);
@@ -121,27 +121,50 @@ export function GoalDashboard() {
         const userData = userDoc.data();
         let currentStreak = userData.currentStreak || 0;
         let longestStreak = userData.longestStreak || 0;
+        let totalPoints = userData.totalPoints || 0;
         const lastCompleted = userData.lastGoalCompletedDate;
 
         const yesterday = new Date();
         yesterday.setDate(yesterday.getDate() - 1);
         
+        let newStreak;
+
         if (lastCompleted && isSameDay(parse(lastCompleted, 'yyyy-MM-dd', new Date()), yesterday)) {
-          currentStreak += 1;
+          newStreak = currentStreak + 1;
         } else if (lastCompleted && isSameDay(parse(lastCompleted, 'yyyy-MM-dd', new Date()), new Date())) {
-          // Already completed a goal today, do nothing to streak
+          newStreak = currentStreak;
         } else {
-          currentStreak = 1;
+          newStreak = 1;
         }
 
-        if (currentStreak > longestStreak) {
-          longestStreak = currentStreak;
+        // Award points
+        let pointsEarned = 10;
+        let bonusMessage = '';
+        
+        const streakMilestones: {[key: number]: number} = { 7: 50, 14: 100, 30: 200 };
+
+        if (streakMilestones[newStreak]) {
+            const bonus = streakMilestones[newStreak];
+            pointsEarned += bonus;
+            bonusMessage = ` You earned a ${bonus} point bonus for your ${newStreak}-day streak!`;
+        }
+        
+        totalPoints += pointsEarned;
+
+        if (newStreak > longestStreak) {
+          longestStreak = newStreak;
         }
         
         transaction.update(userRef, { 
-            currentStreak, 
+            currentStreak: newStreak, 
             longestStreak,
+            totalPoints,
             lastGoalCompletedDate: format(new Date(), 'yyyy-MM-dd'),
+        });
+        
+        toast({
+            title: 'All Goals Achieved! 🎉',
+            description: `You earned ${pointsEarned} points.${bonusMessage} Keep up the great work!`,
         });
     });
   }
@@ -184,12 +207,8 @@ export function GoalDashboard() {
         }, { merge: true });
 
         if (allNowCompleted && !wasAlreadyAllCompleted) {
-            await updateStreak();
-            toast({
-                title: 'All Goals Achieved! 🎉',
-                description: `Great job completing all your goals for today!`,
-            });
-        } else {
+            await updateStreakAndPoints();
+        } else if (!allNowCompleted) {
              toast({
                 title: 'Goal Achieved! 👍',
                 description: `One step closer. Keep up the momentum!`,

@@ -92,6 +92,10 @@
           "type": "string",
           "format": "date",
           "description": "The date the last daily goal was completed (YYYY-MM-DD)."
+        },
+        "totalPoints": {
+          "type": "number",
+          "description": "The user's total accumulated points from completing goals."
         }
       },
       "required": [

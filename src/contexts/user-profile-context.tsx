@@ -1,4 +1,3 @@
-
 'use client';
 
 import { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
@@ -28,6 +27,7 @@ export interface UserProfile {
   currentStreak?: number;
   longestStreak?: number;
   lastGoalCompletedDate?: string; // YYYY-MM-DD
+  totalPoints?: number;
 }
 
 interface UserProfileContextType {
@@ -81,6 +81,7 @@ export function UserProfileProvider({ children }: { children: React.ReactNode })
           currentStreak: data.currentStreak || 0,
           longestStreak: data.longestStreak || 0,
           lastGoalCompletedDate: data.lastGoalCompletedDate,
+          totalPoints: data.totalPoints || 0,
         });
       } else {
         setProfile(null);
