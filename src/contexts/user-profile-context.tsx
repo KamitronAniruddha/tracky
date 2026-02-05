@@ -64,6 +64,8 @@ export function UserProfileProvider({ children }: { children: React.ReactNode })
     const unsubscribe = onSnapshot(docRef, (docSnap) => {
       if (docSnap.exists()) {
         const data = docSnap.data();
+        const isAdmin = data.role === 'admin';
+        
         setProfile({
           uid: user.uid,
           displayName: user.displayName || data.displayName || 'Student',
@@ -80,14 +82,14 @@ export function UserProfileProvider({ children }: { children: React.ReactNode })
           isDeleted: data.isDeleted ?? false,
           theme: data.theme,
           font: data.font,
-          darkMode: data.darkMode ?? true, // Default to dark mode
+          darkMode: data.darkMode ?? true,
           currentStreak: data.currentStreak || 0,
           longestStreak: data.longestStreak || 0,
           lastGoalCompletedDate: data.lastGoalCompletedDate,
           totalPoints: data.totalPoints || 0,
-          isPremium: data.isPremium ?? false,
+          isPremium: isAdmin || (data.isPremium ?? false),
           accessCode: data.accessCode,
-          accountStatus: data.accountStatus || 'pending_approval',
+          accountStatus: isAdmin ? 'active' : (data.accountStatus || 'demo'),
         });
       } else {
         setProfile(null);
