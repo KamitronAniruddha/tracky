@@ -10,11 +10,13 @@ import { useToast } from '@/hooks/use-toast';
 const publicRoutes = ['/login', '/signup', '/pending-approval'];
 
 export function AppGuard({ children }: { children: React.ReactNode }) {
-    const { profile, loading } = useUserProfile();
-    const { user, signOut } = useUser();
+    const { profile, loading: profileLoading } = useUserProfile();
+    const { user, signOut, loading: userLoading } = useUser();
     const { toast } = useToast();
     const pathname = usePathname();
     const router = useRouter();
+
+    const loading = profileLoading || userLoading;
 
     useEffect(() => {
         // Automatically sign out deleted users
@@ -28,6 +30,24 @@ export function AppGuard({ children }: { children: React.ReactNode }) {
             });
         }
     }, [profile, user, signOut, toast]);
+
+    useEffect(() => {
+        if (loading || !profile || !user) {
+            return;
+        }
+    
+        const { accountStatus, onboardingCompleted } = profile;
+    
+        if (accountStatus === 'pending_approval' && pathname !== '/pending-approval') {
+            router.replace('/pending-approval');
+        } else if (accountStatus !== 'pending_approval' && pathname === '/pending-approval') {
+            router.replace('/dashboard');
+        } else if (accountStatus === 'active' && !onboardingCompleted && pathname !== '/onboarding') {
+            router.replace('/onboarding');
+        } else if ((accountStatus === 'demo' || (accountStatus === 'active' && onboardingCompleted)) && pathname === '/onboarding') {
+            router.replace('/dashboard');
+        }
+    }, [loading, profile, user, pathname, router]);
 
     // Show loading screen for all non-public pages while auth state is resolving
     if (loading && !publicRoutes.includes(pathname)) {
@@ -61,26 +81,14 @@ export function AppGuard({ children }: { children: React.ReactNode }) {
             );
         }
 
-        // Handle routing based on account status
+        // While redirecting, show a loader. The useEffect handles the actual redirect.
         const { accountStatus, onboardingCompleted } = profile;
-
-        if (accountStatus === 'pending_approval' && pathname !== '/pending-approval') {
-            router.replace('/pending-approval');
-            return <div className="flex h-screen items-center justify-center"><Loader2 className="h-16 w-16 animate-spin"/></div>;
-        }
-        
-        if (accountStatus !== 'pending_approval' && pathname === '/pending-approval') {
-            router.replace('/dashboard');
-            return <div className="flex h-screen items-center justify-center"><Loader2 className="h-16 w-16 animate-spin"/></div>;
-        }
-
-        if (accountStatus === 'active' && !onboardingCompleted && pathname !== '/onboarding') {
-            router.replace('/onboarding');
-            return <div className="flex h-screen items-center justify-center"><Loader2 className="h-16 w-16 animate-spin"/></div>;
-        }
-        
-        if ((accountStatus === 'demo' || (accountStatus === 'active' && onboardingCompleted)) && pathname === '/onboarding') {
-            router.replace('/dashboard');
+        if (
+            (accountStatus === 'pending_approval' && pathname !== '/pending-approval') ||
+            (accountStatus !== 'pending_approval' && pathname === '/pending-approval') ||
+            (accountStatus === 'active' && !onboardingCompleted && pathname !== '/onboarding') ||
+            ((accountStatus === 'demo' || (accountStatus === 'active' && onboardingCompleted)) && pathname === '/onboarding')
+        ) {
             return <div className="flex h-screen items-center justify-center"><Loader2 className="h-16 w-16 animate-spin"/></div>;
         }
     }
