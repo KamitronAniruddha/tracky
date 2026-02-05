@@ -350,7 +350,8 @@
                 "type": "string",
                 "enum": [
                   "chapter",
-                  "revision"
+                  "revision",
+                  "custom"
                 ]
               },
               "subject": {
@@ -359,13 +360,20 @@
               "chapter": {
                 "type": "string"
               },
+              "text": {
+                "type": "string",
+                "description": "The text content for a custom goal."
+              },
               "completed": {
                 "type": "boolean"
+              },
+              "questionsSolved": {
+                "type": "number",
+                "description": "Number of questions solved for a revision goal."
               }
             },
             "required": [
               "type",
-              "subject",
               "completed"
             ]
           }

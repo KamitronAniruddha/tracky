@@ -42,11 +42,16 @@ export function GoalReportPdfLayout({ profile, goal }: GoalReportPdfLayoutProps)
                     </thead>
                     <tbody>
                         {goal.goals.map((subGoal, index) => {
-                            let detail = subGoal.type === 'chapter' 
-                                ? `${subGoal.chapter} (${subGoal.subject.split('-').map(s=>s.charAt(0).toUpperCase()+s.slice(1)).join(' ')})` 
-                                : `Revise ${subGoal.subject.split('-').map(s=>s.charAt(0).toUpperCase()+s.slice(1)).join(' ')}`;
+                            let detail;
+                            if (subGoal.type === 'chapter') {
+                                detail = `${subGoal.chapter} (${subGoal.subject?.split('-').map(s=>s.charAt(0).toUpperCase()+s.slice(1)).join(' ')})`;
+                            } else if (subGoal.type === 'revision') {
+                                detail = `Revise ${subGoal.subject?.split('-').map(s=>s.charAt(0).toUpperCase()+s.slice(1)).join(' ')}`;
+                            } else {
+                                detail = subGoal.text;
+                            }
                             
-                            if (subGoal.type === 'revision' && typeof subGoal.questionsSolved === 'number') {
+                            if (subGoal.type === 'revision' && typeof subGoal.questionsSolved === 'number' && subGoal.questionsSolved > 0) {
                                 detail += ` (${subGoal.questionsSolved} MCQs)`;
                             }
 

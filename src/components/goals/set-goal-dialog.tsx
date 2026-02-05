@@ -32,7 +32,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useFirestore } from '@/firebase/provider';
 import { useUserProfile } from '@/contexts/user-profile-context';
 import { doc, setDoc } from 'firebase/firestore';
-import { Loader2, Plus, Trash2, BookOpen, History } from 'lucide-react';
+import { Loader2, Plus, Trash2, BookOpen, History, Pencil } from 'lucide-react';
 import { format } from 'date-fns';
 import type { Subject } from '@/lib/types';
 import { useSyllabus } from '@/contexts/syllabus-context';
@@ -41,20 +41,23 @@ import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import { SubGoal } from './goal-dashboard';
 import { ScrollArea } from '../ui/scroll-area';
 import { cn } from '@/lib/utils';
+import { Input } from '../ui/input';
 
 const goalFormSchema = z.object({
-  type: z.enum(['chapter', 'revision'], { required_error: 'Please select a goal type.' }),
-  subject: z.string().min(1, 'Please select a subject.'),
+  type: z.enum(['chapter', 'revision', 'custom'], { required_error: 'Please select a goal type.' }),
+  subject: z.string().optional(),
   chapter: z.string().optional(),
+  text: z.string().max(100, "Custom goal must be 100 characters or less.").optional(),
 }).refine((data) => {
-    if (data.type === 'chapter') {
-        return !!data.chapter;
-    }
-    return true;
+    if (data.type === 'chapter') return !!data.subject && !!data.chapter;
+    if (data.type === 'revision') return !!data.subject;
+    if (data.type === 'custom') return !!data.text && data.text.trim().length > 0;
+    return false;
 }, {
-    message: 'Please select a chapter for this goal type.',
-    path: ['chapter'],
+    message: 'Please fill in the required fields for the selected goal type.',
+    path: ['type'],
 });
+
 
 type NewGoal = Omit<SubGoal, 'completed' | 'questionsSolved'>;
 
@@ -126,13 +129,28 @@ export function SetGoalDialog({ isOpen, onOpenChange, existingGoals = [], date }
   function handleAddGoal(values: z.infer<typeof goalFormSchema>) {
     const newGoal: NewGoal = {
         type: values.type,
-        subject: values.subject as Subject,
     };
     if (values.type === 'chapter') {
+        newGoal.subject = values.subject as Subject;
         newGoal.chapter = values.chapter;
+    } else if (values.type === 'revision') {
+        newGoal.subject = values.subject as Subject;
+    } else if (values.type === 'custom') {
+        newGoal.text = values.text;
     }
+
+    const isDuplicate = goals.some(g => JSON.stringify(g) === JSON.stringify(newGoal));
+    if (isDuplicate) {
+        toast({
+            variant: "destructive",
+            title: "Duplicate Goal",
+            description: "You've already added this goal to your list.",
+        });
+        return;
+    }
+
     setGoals(prev => [...prev, newGoal]);
-    form.reset({ type: 'chapter', subject: '', chapter: '' });
+    form.reset({ type: 'chapter', subject: '', chapter: '', text: '' });
   }
 
   function handleRemoveGoal(indexToRemove: number) {
@@ -203,10 +221,10 @@ export function SetGoalDialog({ isOpen, onOpenChange, existingGoals = [], date }
                         {goals.map((goal, index) => (
                             <div key={index} className="flex items-center justify-between p-2 rounded-md bg-muted/50">
                                 <div className="flex items-center gap-2">
-                                    {goal.type === 'chapter' ? <BookOpen className="h-4 w-4" /> : <History className="h-4 w-4"/>}
+                                    {goal.type === 'chapter' ? <BookOpen className="h-4 w-4" /> : goal.type === 'revision' ? <History className="h-4 w-4"/> : <Pencil className="h-4 w-4"/>}
                                     <div>
-                                        <p className="font-medium text-sm leading-tight">{goal.chapter || 'Revise Subject'}</p>
-                                        <p className="text-xs text-muted-foreground">{goal.subject}</p>
+                                        <p className="font-medium text-sm leading-tight">{goal.chapter || (goal.type === 'revision' ? 'Revise Subject' : goal.text)}</p>
+                                        {goal.subject && <p className="text-xs text-muted-foreground">{goal.subject}</p>}
                                     </div>
                                 </div>
                                 <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10" onClick={() => handleRemoveGoal(index)}>
@@ -235,9 +253,10 @@ export function SetGoalDialog({ isOpen, onOpenChange, existingGoals = [], date }
                           field.onChange(value);
                           form.setValue('subject', '');
                           form.setValue('chapter', '');
+                          form.setValue('text', '');
                       }}
                       value={field.value}
-                      className="flex space-x-4"
+                      className="flex flex-wrap space-x-4"
                     >
                       <FormItem className="flex items-center space-x-2 space-y-0">
                         <FormControl>
@@ -251,59 +270,57 @@ export function SetGoalDialog({ isOpen, onOpenChange, existingGoals = [], date }
                         </FormControl>
                         <FormLabel className="font-normal">Revise a Subject</FormLabel>
                       </FormItem>
+                      <FormItem className="flex items-center space-x-2 space-y-0">
+                        <FormControl>
+                          <RadioGroupItem value="custom" />
+                        </FormControl>
+                        <FormLabel className="font-normal">Custom Goal</FormLabel>
+                      </FormItem>
                     </RadioGroup>
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
-            <div className={cn("grid gap-4", goalType === 'chapter' ? 'grid-cols-2' : 'grid-cols-1')}>
+            {goalType === 'custom' ? (
                 <FormField
-                control={form.control}
-                name="subject"
-                render={({ field }) => (
-                    <FormItem>
-                    <FormLabel>Subject</FormLabel>
-                    <Select 
-                        onValueChange={(value) => {
-                            field.onChange(value);
-                            form.setValue('chapter', '');
-                        }} 
-                        value={field.value} 
-                        >
-                        <FormControl>
-                        <SelectTrigger>
-                            <SelectValue placeholder="Select a subject" />
-                        </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                        {subjects.map(subject => (
-                            <SelectItem key={subject} value={subject}>
-                            {subject.split('-').map(s=>s.charAt(0).toUpperCase()+s.slice(1)).join(' ')}
-                            </SelectItem>
-                        ))}
-                        </SelectContent>
-                    </Select>
-                    <FormMessage />
-                    </FormItem>
-                )}
-                />
-                {goalType === 'chapter' && (
-                    <FormField
                     control={form.control}
-                    name="chapter"
+                    name="text"
                     render={({ field }) => (
                         <FormItem>
-                        <FormLabel>Chapter</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value} disabled={!selectedSubject}>
+                            <FormLabel>Goal Description</FormLabel>
+                            <FormControl>
+                                <Input placeholder="e.g., Review last week's notes" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )}
+                />
+            ) : (
+                <div className={cn("grid gap-4", goalType === 'chapter' ? 'grid-cols-2' : 'grid-cols-1')}>
+                    <FormField
+                    control={form.control}
+                    name="subject"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Subject</FormLabel>
+                        <Select 
+                            onValueChange={(value) => {
+                                field.onChange(value);
+                                form.setValue('chapter', '');
+                            }} 
+                            value={field.value} 
+                            >
                             <FormControl>
                             <SelectTrigger>
-                                <SelectValue placeholder={!selectedSubject ? "First select a subject" : "Select a chapter"} />
+                                <SelectValue placeholder="Select a subject" />
                             </SelectTrigger>
                             </FormControl>
                             <SelectContent>
-                            {chaptersForSelectedSubject.map(chapter => (
-                                <SelectItem key={chapter} value={chapter}>{chapter}</SelectItem>
+                            {subjects.map(subject => (
+                                <SelectItem key={subject} value={subject}>
+                                {subject.split('-').map(s=>s.charAt(0).toUpperCase()+s.slice(1)).join(' ')}
+                                </SelectItem>
                             ))}
                             </SelectContent>
                         </Select>
@@ -311,8 +328,32 @@ export function SetGoalDialog({ isOpen, onOpenChange, existingGoals = [], date }
                         </FormItem>
                     )}
                     />
-                )}
-            </div>
+                    {goalType === 'chapter' && (
+                        <FormField
+                        control={form.control}
+                        name="chapter"
+                        render={({ field }) => (
+                            <FormItem>
+                            <FormLabel>Chapter</FormLabel>
+                            <Select onValueChange={field.onChange} value={field.value} disabled={!selectedSubject}>
+                                <FormControl>
+                                <SelectTrigger>
+                                    <SelectValue placeholder={!selectedSubject ? "First select a subject" : "Select a chapter"} />
+                                </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                {chaptersForSelectedSubject.map(chapter => (
+                                    <SelectItem key={chapter} value={chapter}>{chapter}</SelectItem>
+                                ))}
+                                </SelectContent>
+                            </Select>
+                            <FormMessage />
+                            </FormItem>
+                        )}
+                        />
+                    )}
+                </div>
+            )}
 
             <Button type="submit" variant="secondary" className="w-full">
               <Plus className="mr-2 h-4 w-4" />

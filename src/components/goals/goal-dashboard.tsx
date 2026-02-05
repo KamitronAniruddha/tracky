@@ -7,7 +7,7 @@ import { doc, onSnapshot, runTransaction, setDoc, updateDoc } from 'firebase/fir
 import { format, isSameDay, startOfDay, parse } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Check, Loader2, Plus, Edit, History, BookOpen, Download, Eye } from 'lucide-react';
+import { Check, Loader2, Plus, Edit, History, BookOpen, Download, Eye, Pencil } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { SetGoalDialog } from './set-goal-dialog';
 import { StreakTracker } from './streak-tracker';
@@ -23,9 +23,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { ScrollArea } from '../ui/scroll-area';
 
 export interface SubGoal {
-  type: 'chapter' | 'revision';
-  subject: Subject;
+  type: 'chapter' | 'revision' | 'custom';
+  subject?: Subject;
   chapter?: string;
+  text?: string;
   completed: boolean;
   questionsSolved?: number;
 }
@@ -168,12 +169,12 @@ export function GoalDashboard() {
         const allNowCompleted = newGoals.every(g => g.completed);
 
         const goalToComplete = selectedGoal.goals[goalIndex];
-        if (goalToComplete.type === 'chapter' && goalToComplete.chapter) {
+        if (goalToComplete.type === 'chapter' && goalToComplete.chapter && goalToComplete.subject) {
             const progressRef = doc(firestore, 'userProgress', profile.uid);
             await setDoc(progressRef, { 
                 progress: { [goalToComplete.subject]: { [goalToComplete.chapter!]: { completed: true } } } 
             }, { merge: true });
-        } else if (goalToComplete.type === 'revision') {
+        } else if (goalToComplete.type === 'revision' && goalToComplete.subject) {
             logRevision(goalToComplete.subject, revisionData?.questions ?? 0);
         }
 
@@ -209,9 +210,9 @@ export function GoalDashboard() {
   const handleCompleteGoalClick = (index: number) => {
       if (!selectedGoal || !canCompleteGoals) return;
       const goal = selectedGoal.goals[index];
-      if (goal.type === 'chapter') {
+      if (goal.type === 'chapter' || goal.type === 'custom') {
           completeSubGoal(index);
-      } else if (goal.type === 'revision') {
+      } else if (goal.type === 'revision' && goal.subject) {
           if (goal.subject === 'biology') {
             completeSubGoal(index, { questions: 0 });
           } else {
@@ -252,13 +253,13 @@ export function GoalDashboard() {
             <div key={index} className={cn("flex items-center justify-between p-3 rounded-lg", goal.completed ? "bg-green-500/10" : "bg-muted/50")}>
               <div className="flex items-center gap-3">
                 {goal.completed ? <Check className="h-5 w-5 text-green-500" /> : (
-                    goal.type === 'chapter' ? <BookOpen className="h-5 w-5 text-muted-foreground"/> : <History className="h-5 w-5 text-muted-foreground"/>
+                    goal.type === 'chapter' ? <BookOpen className="h-5 w-5 text-muted-foreground"/> : goal.type === 'revision' ? <History className="h-5 w-5 text-muted-foreground"/> : <Pencil className="h-5 w-5 text-muted-foreground"/>
                 )}
                 <div>
                     <p className={cn("font-semibold", goal.completed && "line-through text-muted-foreground")}>
-                        {goal.type === 'chapter' ? goal.chapter : 'Revise Subject'}
+                        {goal.type === 'chapter' ? goal.chapter : goal.type === 'revision' ? 'Revise Subject' : goal.text}
                     </p>
-                    <p className="text-xs text-muted-foreground">{goal.subject.split('-').map(s=>s.charAt(0).toUpperCase()+s.slice(1)).join(' ')}</p>
+                    {goal.subject && <p className="text-xs text-muted-foreground">{goal.subject.split('-').map(s=>s.charAt(0).toUpperCase()+s.slice(1)).join(' ')}</p>}
                 </div>
               </div>
               {!goal.completed && (
