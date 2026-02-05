@@ -21,6 +21,7 @@ import {
   Moon,
   Music,
   Target,
+  Lock,
 } from 'lucide-react';
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -49,6 +50,7 @@ import { useUser } from '@/firebase/auth/use-user';
 import { useUserProfile } from '@/contexts/user-profile-context';
 import { Button } from '@/components/ui/button';
 import { DeveloperCredit } from './developer-credit';
+import { cn } from '@/lib/utils';
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -65,35 +67,38 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   };
 
   const exam = profile?.exam;
+  const isPremium = profile?.isPremium;
 
-  let menuItems = [
+  let baseMenuItems = [
     { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { href: '/dashboard/physics', label: 'Physics', icon: BookOpen },
   ];
 
   if (exam === 'NEET') {
-    menuItems.push(
+    baseMenuItems.push(
       { href: '/dashboard/chemistry', label: 'Chemistry', icon: FlaskConical },
       { href: '/dashboard/biology', label: 'Biology', icon: Dna }
     );
   } else if (exam === 'JEE') {
-    menuItems.push(
+    baseMenuItems.push(
       { href: '/dashboard/chemistry', label: 'Chemistry', icon: FlaskConical },
       { href: '/dashboard/mathematics', label: 'Mathematics', icon: Calculator }
     );
   }
 
-  menuItems.push(
-    { href: '/dashboard/goals', label: 'Goals', icon: Target },
-    { href: '/dashboard/messages', label: 'Messages', icon: MessageSquare },
-    { href: '/dashboard/revisions', label: 'Revisions', icon: ClipboardCheck },
-    { href: '/dashboard/interpretation', label: 'Interpretation', icon: PieChart },
-    { href: '/dashboard/music', label: 'Music', icon: Music }
-  );
+  const premiumMenuItems = [
+    { href: '/dashboard/goals', label: 'Goals', icon: Target, isPremium: true },
+    { href: '/dashboard/messages', label: 'Messages', icon: MessageSquare, isPremium: true },
+    { href: '/dashboard/revisions', label: 'Revisions', icon: ClipboardCheck, isPremium: true },
+    { href: '/dashboard/interpretation', label: 'Interpretation', icon: PieChart, isPremium: true },
+    { href: '/dashboard/music', label: 'Music', icon: Music, isPremium: false }, // Music is free
+  ];
+
+  const menuItems = [...baseMenuItems, ...premiumMenuItems];
 
   const loading = userLoading || profileLoading;
 
-  if (loading) {
+  if (loading || !profile) {
     return (
       <div className="flex h-screen items-center justify-center">
         <Loader2 className="h-16 w-16 animate-spin text-primary" />
@@ -114,7 +119,11 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         </SidebarHeader>
         <SidebarContent>
           <SidebarMenu>
-            {menuItems.map((item) => (
+            {menuItems.map((item) => {
+              const isDisabled = item.isPremium && !isPremium;
+              const tooltipContent = isDisabled ? `${item.label} (Premium)` : item.label;
+
+              return (
               <SidebarMenuItem key={item.href}>
                 <SidebarMenuButton
                   asChild
@@ -126,15 +135,18 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                         pathname.startsWith('/dashboard/inorganic-chemistry')
                       : pathname.startsWith(item.href) && (pathname === item.href || pathname.startsWith(`${item.href}/`))
                   }
-                  tooltip={{ children: item.label, side: 'right' }}
+                  tooltip={{ children: tooltipContent, side: 'right' }}
+                  disabled={isDisabled}
+                  className={cn(isDisabled && "text-muted-foreground/50 cursor-not-allowed")}
                 >
-                  <Link href={item.href}>
+                  <Link href={isDisabled ? '#' : item.href} aria-disabled={isDisabled}>
                     <item.icon />
                     <span>{item.label}</span>
+                    {isDisabled && <Lock className="ml-auto h-3 w-3" />}
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
-            ))}
+            )})}
           </SidebarMenu>
         </SidebarContent>
         <SidebarFooter>
@@ -147,7 +159,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                 </Avatar>
                 <div className="flex flex-col truncate">
                   <span className="font-semibold">{user?.displayName ?? 'Student'}</span>
-                  <span className="text-xs text-muted-foreground">Welcome</span>
+                  <span className={cn("text-xs", isPremium ? "text-primary font-semibold" : "text-muted-foreground")}>{isPremium ? "Premium" : "Demo"}</span>
                 </div>
               </button>
             </DropdownMenuTrigger>

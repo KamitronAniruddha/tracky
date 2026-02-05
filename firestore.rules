@@ -35,12 +35,13 @@ service cloud.firestore {
       allow list: if isSignedIn();
 
       // UPDATE: Admins can update any doc.
-      // Owners can update their own non-deleted doc, but NOT their own core protected fields (role, ban status, etc.).
-      // This rule now correctly allows a user to update the `hasPendingUnbanRequest` field.
+      // Owners can update their own non-deleted doc, but NOT their own core protected fields.
+      // They are allowed to change their accountStatus to 'demo'.
       allow update: if isAdmin() ||
                      (isOwner(userId) &&
                       resource.data.get('isDeleted', false) == false &&
-                      !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'isBanned', 'isDeleted', 'banExpiresAt']));
+                      !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'isBanned', 'isDeleted', 'banExpiresAt', 'isPremium', 'accessCode']) &&
+                      (request.resource.data.accountStatus == resource.data.accountStatus || request.resource.data.accountStatus == 'demo'));
       
       // DELETE: Disallow hard deletes. Soft deletes are handled via an 'update'.
       allow delete: if false;

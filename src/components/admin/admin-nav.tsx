@@ -2,7 +2,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookCopy, Users, ShieldQuestion } from 'lucide-react';
+import { BookCopy, Users, ShieldQuestion, Award } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 export function AdminNav() {
@@ -11,6 +11,7 @@ export function AdminNav() {
         { href: '/admin/users', label: 'Users', icon: Users },
         { href: '/admin/syllabus', label: 'Syllabus', icon: BookCopy },
         { href: '/admin/requests', label: 'Unban Requests', icon: ShieldQuestion },
+        { href: '/admin/premium', label: 'Premium', icon: Award },
     ];
     return (
         <nav className="grid items-start gap-1">

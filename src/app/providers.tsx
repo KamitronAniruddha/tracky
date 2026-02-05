@@ -4,7 +4,7 @@ import { Toaster } from '@/components/ui/toaster';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
 import { UserProfileProvider, useUserProfile } from '@/contexts/user-profile-context';
 import { useEffect } from 'react';
-import { BanChecker } from '@/components/ban-checker';
+import { AppGuard } from '@/components/app-guard';
 
 function ThemeApplicator({ children }: { children: React.ReactNode }) {
   const { profile } = useUserProfile();
@@ -43,9 +43,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <FirebaseClientProvider>
         <UserProfileProvider>
           <ThemeApplicator>
-            <BanChecker>
+            <AppGuard>
               {children}
-            </BanChecker>
+            </AppGuard>
           </ThemeApplicator>
           <Toaster />
         </UserProfileProvider>

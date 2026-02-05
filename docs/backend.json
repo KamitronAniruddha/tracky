@@ -96,6 +96,19 @@
         "totalPoints": {
           "type": "number",
           "description": "The user's total accumulated points from completing goals."
+        },
+        "isPremium": {
+            "type": "boolean",
+            "description": "Flag indicating if the user has a premium membership."
+        },
+        "accessCode": {
+            "type": "string",
+            "description": "A unique code for account activation by an admin."
+        },
+        "accountStatus": {
+            "type": "string",
+            "enum": ["pending_approval", "active", "demo"],
+            "description": "The current status of the user's account."
         }
       },
       "required": [

@@ -22,6 +22,7 @@ import { generateTimetableAction } from '@/app/dashboard/revisions/actions';
 import { ScrollArea } from './ui/scroll-area';
 import { Skeleton } from './ui/skeleton';
 import { LogRevisionDialog } from './log-revision-dialog';
+import { PremiumFeatureLock } from './premium-lock';
 
 
 export function RevisionsClient() {
@@ -124,6 +125,10 @@ export function RevisionsClient() {
         <Skeleton className="h-64 w-full" />
       </div>
     );
+  }
+
+  if (!profile?.isPremium) {
+    return <PremiumFeatureLock featureName="AI Revision Hub" description="Generate AI-powered revision plans and track your revision history." />;
   }
 
   return (

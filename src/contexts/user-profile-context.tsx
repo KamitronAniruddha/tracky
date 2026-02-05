@@ -28,6 +28,9 @@ export interface UserProfile {
   longestStreak?: number;
   lastGoalCompletedDate?: string; // YYYY-MM-DD
   totalPoints?: number;
+  isPremium?: boolean;
+  accessCode?: string;
+  accountStatus?: 'pending_approval' | 'active' | 'demo';
 }
 
 interface UserProfileContextType {
@@ -82,6 +85,9 @@ export function UserProfileProvider({ children }: { children: React.ReactNode })
           longestStreak: data.longestStreak || 0,
           lastGoalCompletedDate: data.lastGoalCompletedDate,
           totalPoints: data.totalPoints || 0,
+          isPremium: data.isPremium ?? false,
+          accessCode: data.accessCode,
+          accountStatus: data.accountStatus || 'pending_approval',
         });
       } else {
         setProfile(null);

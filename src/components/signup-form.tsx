@@ -64,6 +64,8 @@ export default function SignupForm() {
 
       // Create user document in Firestore
       const userDocRef = doc(firestore, 'users', userCredential.user.uid);
+      const accessCode = Math.random().toString().slice(2, 8); // 6-digit random code
+
       const userData = {
         displayName: values.name,
         email: values.email,
@@ -72,15 +74,18 @@ export default function SignupForm() {
         isBanned: false,
         isDeleted: false,
         role: 'user', // Always assign 'user' role on client-side signup
+        isPremium: false,
+        accountStatus: 'pending_approval',
+        accessCode: accessCode,
       };
 
       await setDoc(userDocRef, userData);
 
       toast({
         title: 'Account Created!',
-        description: 'Redirecting to get you set up...',
+        description: 'Redirecting for account activation...',
       });
-      router.push('/onboarding');
+      router.push('/pending-approval');
 
     } catch (error: any) {
       toast({
