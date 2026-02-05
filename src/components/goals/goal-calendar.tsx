@@ -89,7 +89,8 @@ export function GoalCalendar({ selectedDate, onSelectDate }: GoalCalendarProps) 
             className="p-0"
             classNames={{
                 day_selected: 'bg-primary text-primary-foreground',
-                day_today: 'bg-accent/50 text-accent-foreground rounded-md'
+                day_today: 'bg-accent/50 text-accent-foreground rounded-md',
+                head_cell: 'w-full',
             }}
             showOutsideDays
             disabled={(date) => date < new Date("2000-01-01")}

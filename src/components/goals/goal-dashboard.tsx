@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useUserProfile, type UserProfile } from '@/contexts/user-profile-context';
 import { useFirestore } from '@/firebase/provider';
 import { doc, onSnapshot, runTransaction, setDoc } from 'firebase/firestore';
-import { format, isSameDay, startOfDay, parse } from 'date-fns';
+import { format, isSameDay, startOfDay, parse, isBefore } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Check, Loader2, Plus, Edit, History, BookOpen, Download, Eye, Pencil } from 'lucide-react';
@@ -58,7 +58,7 @@ export function GoalDashboard() {
   const pdfRef = useRef<HTMLDivElement>(null);
 
   const today = startOfDay(new Date());
-  const isDateInPast = selectedDate ? startOfDay(selectedDate) < today : false;
+  const isDateInPast = selectedDate ? isBefore(startOfDay(selectedDate), today) : false;
   const canCompleteGoals = selectedDate ? isSameDay(selectedDate, today) : false;
   const selectedDateString = selectedDate ? format(selectedDate, 'yyyy-MM-dd') : null;
 
@@ -255,7 +255,7 @@ export function GoalDashboard() {
     if (!selectedGoal || selectedGoal.goals.length === 0) {
       return (
         <div className="flex flex-col items-center justify-center text-center gap-4 h-48">
-          <p className="text-muted-foreground">No goals set for this date.</p>
+          <p className="text-muted-foreground">{isDateInPast ? "No goals were set for this day." : "No goals set for this date."}</p>
           {!isDateInPast && (
             <Button onClick={() => setIsSetGoalDialogOpen(true)}>
               <Plus className="mr-2" /> Set Goals
