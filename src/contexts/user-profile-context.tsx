@@ -1,3 +1,4 @@
+
 'use client';
 
 import { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
@@ -88,6 +89,10 @@ export function UserProfileProvider({ children }: { children: React.ReactNode })
       if (docSnap.exists()) {
         const data = docSnap.data();
         const isAdmin = data.role === 'admin';
+        const accountStatus = data.accountStatus || (isAdmin ? 'active' : 'demo');
+        // For admins, premium is true unless they are simulating demo mode.
+        // For users, premium is based on the isPremium flag set by an admin.
+        const isPremium = isAdmin ? accountStatus !== 'demo' : (data.isPremium ?? false);
         
         setProfile({
           uid: user.uid,
@@ -110,9 +115,9 @@ export function UserProfileProvider({ children }: { children: React.ReactNode })
           longestStreak: data.longestStreak || 0,
           lastGoalCompletedDate: data.lastGoalCompletedDate,
           totalPoints: data.totalPoints || 0,
-          isPremium: isAdmin || (data.isPremium ?? false),
+          isPremium: isPremium,
           accessCode: data.accessCode,
-          accountStatus: isAdmin ? 'active' : (data.accountStatus || 'demo'),
+          accountStatus: accountStatus,
         });
       } else {
         setProfile(null);

@@ -350,7 +350,7 @@ export function ProfileClient() {
         }
     };
     
-    async function handleSettingChange(key: 'theme' | 'font' | 'darkMode', value: string | boolean) {
+    async function handleSettingChange(key: 'theme' | 'font' | 'darkMode' | 'accountStatus', value: string | boolean) {
         if (!auth.currentUser) return;
         setIsUpdatingAppearance(true);
         try {
@@ -619,6 +619,37 @@ export function ProfileClient() {
                     </CardContent>
                 </Card>
                 <div className="space-y-8">
+                    {profile?.role === 'admin' && (
+                        <Card className="bg-card/50 backdrop-blur-sm">
+                            <CardHeader>
+                                <CardTitle className="flex items-center gap-2">
+                                    <ShieldCheck />
+                                    Admin Controls
+                                </CardTitle>
+                                <CardDescription>
+                                    Special settings for administrators.
+                                </CardDescription>
+                            </CardHeader>
+                            <CardContent>
+                                <div className="flex items-center justify-between rounded-lg border p-4">
+                                    <div className="space-y-0.5">
+                                        <Label className="text-base">Simulate Demo Mode</Label>
+                                        <p className="text-sm text-muted-foreground">
+                                            Experience the app as a demo user to test feature locks.
+                                        </p>
+                                    </div>
+                                    <Switch
+                                        checked={profile.accountStatus === 'demo'}
+                                        onCheckedChange={(checked) =>
+                                            handleSettingChange('accountStatus', checked ? 'demo' : 'active')
+                                        }
+                                        disabled={isUpdatingAppearance}
+                                        aria-label="Toggle demo mode simulation"
+                                    />
+                                </div>
+                            </CardContent>
+                        </Card>
+                    )}
                     <Card className="bg-card/50 backdrop-blur-sm">
                         <CardHeader>
                             <CardTitle className="flex items-center gap-2">
