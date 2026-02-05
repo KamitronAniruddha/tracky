@@ -33,7 +33,7 @@ export function PremiumActivator() {
     setIsActivating(true);
     try {
       const usersRef = collection(firestore, 'users');
-      const q = query(usersRef, where('accessCode', '==', accessCode), where('accountStatus', '==', 'pending_approval'));
+      const q = query(usersRef, where('accessCode', '==', accessCode), where('accountStatus', '==', 'demo'));
       
       const querySnapshot = await getDocs(q);
 
@@ -41,7 +41,7 @@ export function PremiumActivator() {
         toast({
           variant: 'destructive',
           title: 'Activation Failed',
-          description: 'No pending user found with this access code.',
+          description: 'No demo user found with this access code.',
         });
         setIsActivating(false);
         return;

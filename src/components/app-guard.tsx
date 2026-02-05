@@ -76,7 +76,7 @@ export function AppGuard({ children }: { children: React.ReactNode }) {
             }
 
             // Rule: If user is fully onboarded and active, but on a "flow" page, redirect them to dashboard.
-            if (onboardingCompleted && (pathname === '/onboarding' || pathname === '/pending-approval')) {
+            if (onboardingCompleted && pathname === '/onboarding') {
                 router.replace('/dashboard');
             }
         }
