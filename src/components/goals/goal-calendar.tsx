@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useFirestore } from '@/firebase/provider';
 import { useUserProfile } from '@/contexts/user-profile-context';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
-import { format, parse, isBefore, startOfDay, startOfMonth, endOfMonth } from 'date-fns';
+import { format, parse, startOfMonth, endOfMonth } from 'date-fns';
 import { Calendar } from '@/components/ui/calendar';
 import { DailyGoal } from './goal-dashboard';
 import { Skeleton } from '../ui/skeleton';
@@ -57,12 +57,9 @@ export function GoalCalendar({ selectedDate, onSelectDate }: GoalCalendarProps) 
 
   const completedDays = goals.filter(g => g.completed).map(g => parse(g.date, 'yyyy-MM-dd', new Date()));
   
-  const today = startOfDay(new Date());
+  const todayString = format(new Date(), 'yyyy-MM-dd');
   const failedDays = goals
-    .filter(g => {
-        const goalDate = parse(g.date, 'yyyy-MM-dd', new Date());
-        return !g.completed && isBefore(startOfDay(goalDate), today);
-    })
+    .filter(g => !g.completed && g.date < todayString)
     .map(g => parse(g.date, 'yyyy-MM-dd', new Date()));
   
   const modifiers = {

@@ -59,23 +59,21 @@ const goalFormSchema = z.object({
 });
 
 
-type NewGoal = Omit<SubGoal, 'completed' | 'questionsSolved'>;
-
 interface SetGoalDialogProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
-  existingGoals?: SubGoal[];
+  existingGoals: SubGoal[];
   date: Date | undefined;
 }
 
-export function SetGoalDialog({ isOpen, onOpenChange, existingGoals = [], date }: SetGoalDialogProps) {
+export function SetGoalDialog({ isOpen, onOpenChange, existingGoals, date }: SetGoalDialogProps) {
   const { toast } = useToast();
   const firestore = useFirestore();
   const { profile } = useUserProfile();
   const { syllabuses } = useSyllabus();
   const { progress } = useProgress();
 
-  const [goals, setGoals] = useState<NewGoal[]>([]);
+  const [goals, setGoals] = useState<SubGoal[]>([]);
 
   const form = useForm<z.infer<typeof goalFormSchema>>({
     resolver: zodResolver(goalFormSchema),
@@ -87,9 +85,8 @@ export function SetGoalDialog({ isOpen, onOpenChange, existingGoals = [], date }
   useEffect(() => {
     if (isOpen) {
         const parsedGoals: SubGoal[] = JSON.parse(stringifiedExistingGoals);
-        const uncompletedGoals = parsedGoals.filter(g => !g.completed);
-        setGoals(uncompletedGoals);
-        form.reset({ type: 'chapter', subject: '', chapter: '' });
+        setGoals(parsedGoals);
+        form.reset({ type: 'chapter', subject: '', chapter: '', text: '' });
     }
   }, [isOpen, stringifiedExistingGoals, form]);
 
@@ -127,8 +124,9 @@ export function SetGoalDialog({ isOpen, onOpenChange, existingGoals = [], date }
   }, [syllabuses, progress, profile]);
 
   function handleAddGoal(values: z.infer<typeof goalFormSchema>) {
-    const newGoal: NewGoal = {
+    const newGoal: SubGoal = {
         type: values.type,
+        completed: false,
     };
     if (values.type === 'chapter') {
         newGoal.subject = values.subject as Subject;
@@ -139,7 +137,12 @@ export function SetGoalDialog({ isOpen, onOpenChange, existingGoals = [], date }
         newGoal.text = values.text;
     }
 
-    const isDuplicate = goals.some(g => JSON.stringify(g) === JSON.stringify(newGoal));
+    const isDuplicate = goals.some(g => 
+      g.type === newGoal.type &&
+      g.subject === newGoal.subject &&
+      g.chapter === newGoal.chapter &&
+      g.text === newGoal.text
+    );
     if (isDuplicate) {
         toast({
             variant: "destructive",
@@ -175,13 +178,13 @@ export function SetGoalDialog({ isOpen, onOpenChange, existingGoals = [], date }
     const goalRef = doc(firestore, 'users', profile.uid, 'dailyGoals', dateString);
 
     try {
-      const goalsToSave: SubGoal[] = goals.map(g => ({ ...g, completed: false, questionsSolved: 0 }));
+      const allGoalsCompleted = goals.length > 0 && goals.every(g => g.completed);
       await setDoc(goalRef, {
         userId: profile.uid,
         date: dateString,
-        goals: goalsToSave,
-        completed: false,
-      }, { merge: true }); // Use merge to not overwrite completed status of existing sub-goals
+        goals: goals,
+        completed: allGoalsCompleted,
+      }, { merge: true });
 
       toast({ title: `Goals for ${dateString} have been set!`, description: 'Now go and crush them!' });
       onOpenChange(false);
@@ -219,12 +222,14 @@ export function SetGoalDialog({ isOpen, onOpenChange, existingGoals = [], date }
                 <ScrollArea className="h-32 pr-4">
                     <div className="space-y-2">
                         {goals.map((goal, index) => (
-                            <div key={index} className="flex items-center justify-between p-2 rounded-md bg-muted/50">
+                            <div key={index} className={cn("flex items-center justify-between p-2 rounded-md", goal.completed ? 'bg-green-500/10' : 'bg-muted/50')}>
                                 <div className="flex items-center gap-2">
                                     {goal.type === 'chapter' ? <BookOpen className="h-4 w-4" /> : goal.type === 'revision' ? <History className="h-4 w-4"/> : <Pencil className="h-4 w-4"/>}
                                     <div>
-                                        <p className="font-medium text-sm leading-tight">{goal.chapter || (goal.type === 'revision' ? 'Revise Subject' : goal.text)}</p>
-                                        {goal.subject && <p className="text-xs text-muted-foreground">{goal.subject}</p>}
+                                        <p className={cn("font-medium text-sm leading-tight", goal.completed && "line-through text-muted-foreground")}>
+                                          {goal.chapter || (goal.type === 'revision' ? 'Revise Subject' : goal.text)}
+                                        </p>
+                                        {goal.subject && <p className="text-xs text-muted-foreground">{goal.subject.split('-').map(s=>s.charAt(0).toUpperCase()+s.slice(1)).join(' ')}</p>}
                                     </div>
                                 </div>
                                 <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10" onClick={() => handleRemoveGoal(index)}>

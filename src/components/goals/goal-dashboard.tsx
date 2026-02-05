@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useUserProfile, type UserProfile } from '@/contexts/user-profile-context';
 import { useFirestore } from '@/firebase/provider';
 import { doc, onSnapshot, runTransaction, setDoc } from 'firebase/firestore';
-import { format, isSameDay, startOfDay, parse, isBefore } from 'date-fns';
+import { format, isSameDay, parse } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Check, Loader2, Plus, Edit, History, BookOpen, Download, Eye, Pencil } from 'lucide-react';
@@ -57,10 +57,11 @@ export function GoalDashboard() {
   const [pdfContent, setPdfContent] = useState<{ profile: UserProfile, goal: DailyGoal } | null>(null);
   const pdfRef = useRef<HTMLDivElement>(null);
 
-  const today = startOfDay(new Date());
-  const isDateInPast = selectedDate ? isBefore(startOfDay(selectedDate), today) : false;
-  const canCompleteGoals = selectedDate ? isSameDay(selectedDate, today) : false;
+  const todayString = format(new Date(), 'yyyy-MM-dd');
   const selectedDateString = selectedDate ? format(selectedDate, 'yyyy-MM-dd') : null;
+
+  const isDateInPast = selectedDateString ? selectedDateString < todayString : false;
+  const canCompleteGoals = selectedDateString ? selectedDateString === todayString : false;
 
 
   useEffect(() => {
@@ -306,7 +307,7 @@ export function GoalDashboard() {
     );
   };
   
-  const cardTitle = selectedDate && isSameDay(selectedDate, today)
+  const cardTitle = selectedDateString === todayString
     ? "Today's Goals"
     : `Goals for ${selectedDate ? format(selectedDate, 'MMMM do') : ''}`;
 
@@ -336,7 +337,7 @@ export function GoalDashboard() {
                       <div>
                           <h3 className="text-xl font-semibold">{cardTitle}</h3>
                           <p className="text-sm text-muted-foreground mt-1">
-                              {selectedDate && isSameDay(selectedDate, today)
+                              {selectedDateString === todayString
                                   ? "Check off your goals to build momentum."
                                   : "A look at your goals for the selected date."}
                           </p>
@@ -376,7 +377,7 @@ export function GoalDashboard() {
       <SetGoalDialog 
         isOpen={isSetGoalDialogOpen} 
         onOpenChange={setIsSetGoalDialogOpen} 
-        existingGoals={selectedGoal?.goals}
+        existingGoals={selectedGoal?.goals || []}
         date={selectedDate}
       />
       <LogRevisionDialog 
