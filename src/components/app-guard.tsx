@@ -32,42 +32,55 @@ export function AppGuard({ children }: { children: React.ReactNode }) {
     }, [profile, user, signOut, toast]);
 
     useEffect(() => {
-        if (loading || !profile || !user) {
-          return;
+        if (loading) {
+            return; // Wait until user and profile are loaded
         }
-    
-        // Admins can always access admin routes, bypassing other checks.
-        if (profile.role === 'admin' && pathname.startsWith('/admin')) {
-          return;
-        }
-    
-        const { accountStatus, onboardingCompleted } = profile;
-    
-        // Rule 1: Not onboarded yet? Go to onboarding.
-        // This applies to 'active' and 'demo' users.
-        if (!onboardingCompleted && pathname !== '/onboarding' && accountStatus !== 'pending_approval') {
-            router.replace('/onboarding');
+
+        // If not logged in, redirect to login for any non-public page
+        if (!user && !publicRoutes.includes(pathname)) {
+            router.replace('/login');
             return;
         }
-    
-        // Rule 2: Onboarded but on onboarding page? Go to dashboard.
-        if (onboardingCompleted && pathname === '/onboarding') {
-            router.replace('/dashboard');
+
+        // If logged in, but profile is not yet loaded, wait.
+        if (user && !profile) {
             return;
         }
-    
-        // Rule 3: Pending approval? Go to pending page.
-        if (accountStatus === 'pending_approval' && pathname !== '/pending-approval') {
-            router.replace('/pending-approval');
-            return;
+        
+        // At this point, user and profile are loaded.
+        if (user && profile) {
+            // If the user is an admin, let them pass. 
+            // The AdminLayout will handle its own security for /admin routes.
+            // This avoids redirecting admins to onboarding, etc.
+            if (profile.role === 'admin') {
+                return;
+            }
+
+            // From here on, we are only dealing with non-admin users.
+            const { accountStatus, onboardingCompleted } = profile;
+
+            // Rule: Handle pending approval first
+            if (accountStatus === 'pending_approval') {
+                if (pathname !== '/pending-approval') {
+                    router.replace('/pending-approval');
+                }
+                return; // Stop further checks
+            }
+
+            // Rule: Handle onboarding
+            if (!onboardingCompleted) {
+                if (pathname !== '/onboarding') {
+                    router.replace('/onboarding');
+                }
+                return; // Stop further checks
+            }
+
+            // Rule: If user is fully onboarded and active, but on a "flow" page, redirect them to dashboard.
+            if (onboardingCompleted && (pathname === '/onboarding' || pathname === '/pending-approval')) {
+                router.replace('/dashboard');
+            }
         }
-    
-        // Rule 4: Not pending, but on pending page? Go to dashboard.
-        if (accountStatus !== 'pending_approval' && pathname === '/pending-approval') {
-            router.replace('/dashboard');
-            return;
-        }
-    }, [loading, profile, user, pathname, router]);
+    }, [loading, user, profile, pathname, router]);
 
 
     // Show loading screen for all non-public pages while auth state is resolving
@@ -100,19 +113,6 @@ export function AppGuard({ children }: { children: React.ReactNode }) {
                     </div>
                 </div>
             );
-        }
-
-        // While a redirect is pending, show a loader. The useEffect handles the actual redirect.
-        if (
-            (profile.role !== 'admin' || !pathname.startsWith('/admin')) && // don't show loader for admin going to admin pages
-            (
-                (!profile.onboardingCompleted && pathname !== '/onboarding' && profile.accountStatus !== 'pending_approval') ||
-                (profile.onboardingCompleted && pathname === '/onboarding') ||
-                (profile.accountStatus === 'pending_approval' && pathname !== '/pending-approval') ||
-                (profile.accountStatus !== 'pending_approval' && pathname === '/pending-approval')
-            )
-        ) {
-             return <div className="flex h-screen items-center justify-center"><Loader2 className="h-16 w-16 animate-spin"/></div>;
         }
     }
     
