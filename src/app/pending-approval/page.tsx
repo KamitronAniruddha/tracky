@@ -8,15 +8,12 @@ import { useToast } from '@/hooks/use-toast';
 import { NeetProgressLogo } from '@/components/icons';
 import { useUser } from '@/firebase/auth/use-user';
 import { useRouter } from 'next/navigation';
-import { switchToDemoMode } from './actions';
-import { useState } from 'react';
 
 export default function PendingApprovalPage() {
     const { profile, loading } = useUserProfile();
     const { signOut } = useUser();
     const { toast } = useToast();
     const router = useRouter();
-    const [isSwitching, setIsSwitching] = useState(false);
 
     if (loading || !profile) {
         return (
@@ -34,18 +31,6 @@ export default function PendingApprovalPage() {
         navigator.clipboard.writeText(profile.accessCode);
         toast({ title: 'Access Code Copied!', description: 'Your code has been copied to the clipboard.' });
     };
-    
-    const handleUseDemo = async () => {
-        setIsSwitching(true);
-        const result = await switchToDemoMode();
-        if (result.success) {
-            toast({ title: 'Entering Demo Mode', description: 'Some features will be limited.' });
-            router.push('/dashboard');
-        } else {
-            toast({ variant: 'destructive', title: 'Error', description: result.error });
-            setIsSwitching(false);
-        }
-    };
 
     return (
         <main className="flex min-h-screen w-full flex-col items-center justify-center bg-transparent p-4">
@@ -54,9 +39,9 @@ export default function PendingApprovalPage() {
                     <div className="mx-auto mb-4">
                         <NeetProgressLogo className="h-16 w-16" />
                     </div>
-                    <CardTitle className="text-3xl">Approval Pending</CardTitle>
+                    <CardTitle className="text-3xl">Premium Activation</CardTitle>
                     <CardDescription className="text-base">
-                        Your account has been created successfully. To get full premium access, please provide the following code to an administrator.
+                        To get full premium access, please provide the following unique code to an administrator for account activation.
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
@@ -78,9 +63,8 @@ export default function PendingApprovalPage() {
                         </div>
                     </div>
                     <div className="flex flex-col sm:flex-row gap-4">
-                        <Button onClick={handleUseDemo} variant="secondary" className="w-full" disabled={isSwitching}>
-                            {isSwitching && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            Continue in Demo Mode
+                        <Button onClick={() => router.push('/dashboard')} variant="secondary" className="w-full">
+                            Back to Dashboard
                         </Button>
                         <Button onClick={() => signOut()} variant="outline" className="w-full">
                             <LogOut className="mr-2 h-4 w-4" />

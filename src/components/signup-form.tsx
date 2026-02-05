@@ -75,7 +75,7 @@ export default function SignupForm() {
         isDeleted: false,
         role: 'user', // Always assign 'user' role on client-side signup
         isPremium: false,
-        accountStatus: 'pending_approval',
+        accountStatus: 'demo',
         accessCode: accessCode,
       };
 
@@ -83,9 +83,9 @@ export default function SignupForm() {
 
       toast({
         title: 'Account Created!',
-        description: 'Redirecting for account activation...',
+        description: "Let's get your profile set up.",
       });
-      router.push('/pending-approval');
+      router.push('/onboarding');
 
     } catch (error: any) {
       toast({
