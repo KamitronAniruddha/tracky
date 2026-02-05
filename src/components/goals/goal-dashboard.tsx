@@ -21,6 +21,8 @@ import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from '@/components/ui/dialog';
 import { ScrollArea } from '../ui/scroll-area';
+import { Skeleton } from '../ui/skeleton';
+
 
 export interface SubGoal {
   type: 'chapter' | 'revision' | 'custom';
@@ -45,7 +47,7 @@ export function GoalDashboard() {
   const { toast } = useToast();
   const { logRevision } = useProgress();
 
-  const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
   const [selectedGoal, setSelectedGoal] = useState<DailyGoal | null | undefined>(undefined);
   const [isCompleting, setIsCompleting] = useState<number | null>(null);
   const [isSetGoalDialogOpen, setIsSetGoalDialogOpen] = useState(false);
@@ -57,9 +59,12 @@ export function GoalDashboard() {
   const [pdfContent, setPdfContent] = useState<{ profile: UserProfile, goal: DailyGoal } | null>(null);
   const pdfRef = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    setSelectedDate(new Date());
+  }, []);
+
   const todayString = format(new Date(), 'yyyy-MM-dd');
   const selectedDateString = selectedDate ? format(selectedDate, 'yyyy-MM-dd') : null;
-
   const isDateInPast = selectedDateString ? selectedDateString < todayString : false;
   const canCompleteGoals = selectedDateString ? selectedDateString === todayString : false;
 
@@ -311,6 +316,36 @@ export function GoalDashboard() {
       </div>
     );
   };
+
+  if (!selectedDate) {
+    return (
+        <div className="flex flex-col gap-6">
+            <StreakTracker />
+            <Card>
+                <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-8 p-6">
+                    <div className="flex flex-col items-center md:col-span-1">
+                        <Skeleton className="h-[24px] w-[150px] mb-2" />
+                        <Skeleton className="h-[18px] w-[250px] mb-4" />
+                        <Skeleton className="w-[280px] h-[330px] mx-auto" />
+                    </div>
+                    <div className="md:col-span-2 md:border-l md:pl-8">
+                        <div className="flex flex-row items-start justify-between">
+                            <div>
+                                <Skeleton className="h-[28px] w-[200px]" />
+                                <Skeleton className="h-[18px] w-[280px] mt-2" />
+                            </div>
+                        </div>
+                        <div className="mt-6">
+                            <div className="flex h-48 items-center justify-center">
+                                <Loader2 className="h-8 w-8 animate-spin" />
+                            </div>
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
+        </div>
+    );
+  }
   
   const cardTitle = selectedDateString === todayString
     ? "Today's Goals"
