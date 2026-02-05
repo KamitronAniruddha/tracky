@@ -1,11 +1,11 @@
 'use client';
 
-import { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { doc, onSnapshot, type Timestamp, setDoc } from 'firebase/firestore';
-import { useAuth } from '@/firebase/provider';
 import { useUser } from '@/firebase/auth/use-user';
 import { getFirestore } from 'firebase/firestore';
 import { useFirebaseApp } from '@/firebase/provider';
+import { useToast } from '@/hooks/use-toast';
 
 export interface UserProfile {
   uid: string;
@@ -47,6 +47,29 @@ export function UserProfileProvider({ children }: { children: React.ReactNode })
   const firestore = getFirestore(app);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const { toast } = useToast();
+  const prevProfileRef = useRef<UserProfile | null>(null);
+
+  useEffect(() => {
+    // This effect will run whenever the profile state changes.
+    // We compare the previous profile state with the new one to detect the upgrade.
+    if (prevProfileRef.current && profile) {
+      const wasNotPremium = prevProfileRef.current.isPremium === false;
+      const isNowPremium = profile.isPremium === true;
+
+      // If the user was not premium before, and is now premium, show the toast.
+      if (wasNotPremium && isNowPremium) {
+        toast({
+          title: '🎉 Congratulations! You are now a Premium Member!',
+          description: 'All features have been unlocked. Enjoy the full experience!',
+          duration: 10000,
+        });
+      }
+    }
+    // Update the ref to the current profile for the next render.
+    prevProfileRef.current = profile;
+  }, [profile, toast]);
+
 
   useEffect(() => {
     if (authLoading) {
